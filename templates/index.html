@@ -3,12 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Labor Market</title>
+    <title>U.S. Labor Market Dashboard</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            /* Notion dark mode background color (#191919) */
             background-color: #191919;
             color: #f3f4f6;
             margin: 0;
@@ -18,7 +17,6 @@
         .container {
             max-width: 1350px;
             margin: auto;
-            /* Explicitly matching Notion background color for seamless integration */
             background: #191919;
             padding: 30px;
         }
@@ -42,7 +40,7 @@
         }
 
         .insight-banner {
-            background-color: #202020;
+            background-color: #191919;
             border: 1px solid #2f2f2f;
             border-left: 4px solid #3b82f6;
             padding: 16px 20px;
@@ -75,7 +73,7 @@
 
         .chart-section {
             margin-bottom: 40px;
-            background: #202020;
+            background: #191919;
             padding: 25px;
             border-radius: 8px;
             border: 1px solid #2f2f2f;
@@ -182,7 +180,6 @@
 
         if (isStable) {
             bannerElem.style.borderLeftColor = '#22c55e'; 
-            bannerElem.style.background = 'rgba(34, 197, 94, 0.12)';
             badgeElem.style.color = '#22c55e';
             badgeElem.style.background = 'rgba(34, 197, 94, 0.2)';
             badgeElem.innerText = 'STABLE LABOR CONDITION';
@@ -190,7 +187,6 @@
             reasonElem.innerText = `Reasons: Unemployment is at ${latestUnrate}% (${unrateTrend}) (≤ 4.5%), initial jobless claims are contained at ${latestIc.toLocaleString()} (${icTrend}) (≤ 240k), payroll additions reached robust growth of ${latestNfp}k (${nfpTrend}) (≥ 100k), and the JOLTS quits rate holds firm at ${latestQuits}% (≥ 2.0%). Note: Falling trends in unemployment and initial claims reinforce labor health.`;
         } else if (isUnstable) {
             bannerElem.style.borderLeftColor = '#ef4444'; 
-            bannerElem.style.background = 'rgba(239, 68, 68, 0.12)';
             badgeElem.style.color = '#ef4444';
             badgeElem.style.background = 'rgba(239, 68, 68, 0.2)';
             badgeElem.innerText = 'UNSTABLE CONDITION';
@@ -198,7 +194,6 @@
             reasonElem.innerText = `Reasons: Unemployment has risen to ${latestUnrate}% (${unrateTrend}) (> 4.5%), initial claims have climbed to ${latestIc.toLocaleString()} (${icTrend}) (> 240k), payroll growth slowed severely to ${latestNfp}k (${nfpTrend}) (< 50k), and the quits rate dropped to ${latestQuits}% (< 2.0%). Note: Rising trends in unemployment and initial claims signal economic stress.`;
         } else {
             bannerElem.style.borderLeftColor = '#eab308'; 
-            bannerElem.style.background = 'rgba(234, 179, 8, 0.12)';
             badgeElem.style.color = '#eab308';
             badgeElem.style.background = 'rgba(234, 179, 8, 0.2)';
             badgeElem.innerText = 'MIXED CONDITION';
