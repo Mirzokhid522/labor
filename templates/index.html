@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>U.S. Labor Market Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #191919;
+            color: #f3f4f6;
+            margin: 0;
+            padding: 40px;
+        }
+
+        .container {
+            max-width: 1350px;
+            margin: auto;
+            background: #191919;
+            padding: 30px;
+        }
+
+        h2 {
+            color: #ffffff;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 26px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        h3 {
+            color: #e5e7eb;
+            font-size: 16px;
+            margin-bottom: 15px;
+            font-weight: 600;
+            border-left: 3px solid #3b82f6;
+            padding-left: 10px;
+        }
+
+        .insight-banner {
+            background-color: #202020;
+            border: 1px solid #2f2f2f;
+            border-left: 4px solid #3b82f6;
+            padding: 16px 20px;
+            border-radius: 6px;
+            margin-bottom: 35px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: monospace;
+        }
+
+        .insight-content {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding-right: 20px;
+        }
+
+        .insight-title {
+            font-weight: bold;
+            color: #ffffff;
+            font-size: 13px;
+        }
+
+        .insight-text {
+            color: #9ca3af;
+            font-size: 13px;
+            line-height: 1.4;
+        }
+
+        .chart-section {
+            margin-bottom: 40px;
+            background: #202020;
+            padding: 25px;
+            border-radius: 8px;
+            border: 1px solid #2f2f2f;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 350px;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>U.S. Labor Market Key Indicators Dashboard</h2>
+        
+        <div id="insightBanner" class="insight-banner">
+            <div class="insight-content">
+                <div>
+                    <span class="insight-title">ECONOMIC PULSE: </span>
+                    <span id="statusText" class="insight-text">Analyzing labor data streams...</span>
+                </div>
+                <div id="reasonText" class="insight-text" style="color: #d1d5db; font-style: italic;"></div>
+            </div>
+            <div id="statusBadge" style="font-size: 12px; font-weight: bold; padding: 6px 12px; border-radius: 4px; background: #2f2f2f; color: #fff; white-space: nowrap; height: fit-content;">PROCESSING</div>
+        </div>
+
+        <div class="chart-section">
+            <h3>1. Nonfarm Payroll Changes (Monthly Net Job Growth in k)</h3>
+            <div class="chart-container">
+                <canvas id="chart1"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-section">
+            <h3>2. Unemployment Rate Trend (%)</h3>
+            <div class="chart-container">
+                <canvas id="chart2"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-section">
+            <h3>3. Civilian Labor Force Participation Rate (%)</h3>
+            <div class="chart-container">
+                <canvas id="chart3"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-section">
+            <h3>4. Job Openings, Hires, Quits, and Layoffs Rates (JOLTS)</h3>
+            <div class="chart-container">
+                <canvas id="chart4"></canvas>
+            </div>
+        </div>
+
+        <div class="chart-section">
+            <h3>5. Initial Jobless Claims</h3>
+            <div class="chart-container">
+                <canvas id="chart5"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const chartData = JSON.parse('{{ data | tojson | safe }}');
+
+        const months = chartData.months;
+        const unrate = chartData.unemployment_rate;
+        const nfpChange = chartData.nfp_change;
+        const participationRate = chartData.participation_rate;
+        const jobOpenings = chartData.job_openings;
+        const joltsHires = chartData.jolts_hires;
+        const joltsQuits = chartData.jolts_quits;
+        const joltsLayoffs = chartData.jolts_layoffs;
+        const icDates = chartData.ic_dates;
+        const icVals = chartData.ic_vals;
+
+        const latestMonth = months[months.length - 1];
+        const latestUnrate = unrate[unrate.length - 1];
+        const latestNfp = nfpChange[nfpChange.length - 1];
+        const latestQuits = joltsQuits[joltsQuits.length - 1];
+        const latestIc = icVals[icVals.length - 1];
+
+        // Trend calculation helper (Rising, Falling, or Flat)
+        function getTrend(arr) {
+            if (arr.length < 2) return 'Flat';
+            const current = arr[arr.length - 1];
+            const previous = arr[arr.length - 2];
+            if (current > previous) return 'Rising';
+            if (current < previous) return 'Falling';
+            return 'Flat';
+        }
+
+        const nfpTrend = getTrend(nfpChange);
+        const unrateTrend = getTrend(unrate);
+        const icTrend = getTrend(icVals);
+
+        // Strict Scenario Logic Evaluation
+        const isStable = (latestUnrate <= 4.5) && (latestIc <= 240000) && (latestNfp >= 100) && (latestQuits >= 2.0);
+        const isUnstable = (latestUnrate > 4.5) && (latestIc > 240000) && (latestNfp < 50) && (latestQuits < 2.0);
+
+        const bannerElem = document.getElementById('insightBanner');
+        const textElem = document.getElementById('statusText');
+        const reasonElem = document.getElementById('reasonText');
+        const badgeElem = document.getElementById('statusBadge');
+
+        if (isStable) {
+            bannerElem.style.borderLeftColor = '#22c55e'; 
+            bannerElem.style.background = 'rgba(34, 197, 94, 0.12)';
+            badgeElem.style.color = '#22c55e';
+            badgeElem.style.background = 'rgba(34, 197, 94, 0.2)';
+            badgeElem.innerText = 'STABLE LABOR CONDITION';
+            textElem.innerText = `For ${latestMonth}: Robust and healthy labor framework achieved across all primary metrics.`;
+            reasonElem.innerText = `Reasons: Unemployment is at ${latestUnrate}% (${unrateTrend}) (≤ 4.5%), initial jobless claims are contained at ${latestIc.toLocaleString()} (${icTrend}) (≤ 240k), payroll additions reached robust growth of ${latestNfp}k (${nfpTrend}) (≥ 100k), and the JOLTS quits rate holds firm at ${latestQuits}% (≥ 2.0%). Note: Falling trends in unemployment and initial claims reinforce labor health.`;
+        } else if (isUnstable) {
+            bannerElem.style.borderLeftColor = '#ef4444'; 
+            bannerElem.style.background = 'rgba(239, 68, 68, 0.12)';
+            badgeElem.style.color = '#ef4444';
+            badgeElem.style.background = 'rgba(239, 68, 68, 0.2)';
+            badgeElem.innerText = 'UNSTABLE CONDITION';
+            textElem.innerText = `For ${latestMonth}: Uniform indicators point to deep economic stress and systemic labor market deterioration.`;
+            reasonElem.innerText = `Reasons: Unemployment has risen to ${latestUnrate}% (${unrateTrend}) (> 4.5%), initial claims have climbed to ${latestIc.toLocaleString()} (${icTrend}) (> 240k), payroll growth slowed severely to ${latestNfp}k (${nfpTrend}) (< 50k), and the quits rate dropped to ${latestQuits}% (< 2.0%). Note: Rising trends in unemployment and initial claims signal economic stress.`;
+        } else {
+            bannerElem.style.borderLeftColor = '#eab308'; 
+            bannerElem.style.background = 'rgba(234, 179, 8, 0.12)';
+            badgeElem.style.color = '#eab308';
+            badgeElem.style.background = 'rgba(234, 179, 8, 0.2)';
+            badgeElem.innerText = 'MIXED CONDITION';
+            textElem.innerText = `For ${latestMonth}: Transitional environment displaying mixed economic signals without uniform alignment.`;
+            reasonElem.innerText = `Reasons: Indicators diverge across thresholds — Unemployment: ${latestUnrate}% (${unrateTrend}), Claims: ${latestIc.toLocaleString()} (${icTrend}), NFP: ${latestNfp}k (${nfpTrend}), Quits: ${latestQuits}%. Metrics do not unanimously satisfy either extreme boundary condition.`;
+        }
+
+        Chart.defaults.color = '#9ca3af';
+        Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+
+        const sharedTooltip = {
+            backgroundColor: '#202020',
+            titleColor: '#ffffff',
+            bodyColor: '#ffffff',
+            bodyFont: { size: 13, weight: 'bold' },
+            borderColor: '#2f2f2f',
+            borderWidth: 1,
+            padding: 12,
+            cornerRadius: 6
+        };
+
+        // --- CHART 1: Nonfarm Payroll Changes ---
+        new Chart(document.getElementById('chart1').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: months,
+                datasets: [
+                    {
+                        label: 'Nonfarm Payroll Change (k)',
+                        data: nfpChange,
+                        backgroundColor: context => {
+                            const index = context.dataIndex;
+                            const value = nfpChange[index];
+                            return value < 0 ? 'rgba(239, 68, 68, 0.75)' : 'rgba(6, 182, 212, 0.65)';
+                        },
+                        borderRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { grid: { color: '#252525' }, ticks: { callback: v => v + 'k' } }
+                },
+                plugins: { legend: { position: 'top' }, tooltip: sharedTooltip }
+            }
+        });
+
+        // --- CHART 2: Unemployment Rate Trend ---
+        new Chart(document.getElementById('chart2').getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: months,
+                datasets: [
+                    {
+                        label: 'Unemployment Rate Trend (%)',
+                        data: unrate,
+                        borderColor: '#3b82f6',
+                        backgroundColor: '#3b82f6',
+                        borderWidth: 2.5,
+                        pointRadius: 3,
+                        tension: 0.2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { grid: { color: '#252525' }, ticks: { callback: v => v + '%' } }
+                },
+                plugins: { legend: { position: 'top' }, tooltip: sharedTooltip }
+            }
+        });
+
+        // --- CHART 3: Civilian Labor Force Participation Rate ---
+        new Chart(document.getElementById('chart3').getContext('2d'), {
+            type: 'bar',
+            data: {
+                labels: months,
+                datasets: [
+                    {
+                        label: 'Participation Rate (%)',
+                        data: participationRate,
+                        backgroundColor: 'rgba(59, 130, 246, 0.55)',
+                        borderRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { grid: { color: '#252525' }, ticks: { callback: v => v + '%' } }
+                },
+                plugins: { legend: { position: 'top' }, tooltip: sharedTooltip }
+            }
+        });
+
+        // --- CHART 4: JOLTS Turnover Rates ---
+        new Chart(document.getElementById('chart4').getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: months,
+                datasets: [
+                    {
+                        label: 'Job Openings Rate',
+                        data: jobOpenings,
+                        borderColor: '#3b82f6',
+                        backgroundColor: '#3b82f6',
+                        borderWidth: 2.5,
+                        pointRadius: 2,
+                        tension: 0.2
+                    },
+                    {
+                        label: 'Hires Rate',
+                        data: joltsHires,
+                        borderColor: '#a855f7',
+                        backgroundColor: '#a855f7',
+                        borderWidth: 2.5,
+                        pointRadius: 2,
+                        tension: 0.2
+                    },
+                    {
+                        label: 'Quits Rate',
+                        data: joltsQuits,
+                        borderColor: '#10b981',
+                        backgroundColor: '#10b981',
+                        borderWidth: 2.5,
+                        pointRadius: 2,
+                        tension: 0.2
+                    },
+                    {
+                        label: 'Layoffs and Discharges Rate',
+                        data: joltsLayoffs,
+                        borderColor: '#ef4444',
+                        backgroundColor: '#ef4444',
+                        borderWidth: 2.5,
+                        pointRadius: 2,
+                        tension: 0.2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { grid: { color: '#252525' }, ticks: { callback: v => v + '%' } }
+                },
+                plugins: { legend: { position: 'top' }, tooltip: sharedTooltip }
+            }
+        });
+
+        // --- CHART 5: Initial Jobless Claims (Weekly) ---
+        new Chart(document.getElementById('chart5').getContext('2d'), {
+            type: 'line',
+            data: {
+                labels: icDates,
+                datasets: [
+                    {
+                        label: 'Initial Claims (Weekly)',
+                        data: icVals,
+                        borderColor: '#06b6d4',
+                        backgroundColor: '#06b6d4',
+                        borderWidth: 2,
+                        pointRadius: 1.5,
+                        tension: 0.2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { 
+                        grid: { display: false },
+                        ticks: { maxTicksLimit: 12 } 
+                    },
+                    y: { 
+                        type: 'linear', 
+                        position: 'left', 
+                        grid: { color: '#252525' },
+                        ticks: { callback: v => (v >= 1000 ? (v / 1000).toFixed(0) + 'k' : v) }
+                    }
+                },
+                plugins: { 
+                    legend: { position: 'top' }, 
+                    tooltip: {
+                        ...sharedTooltip,
+                        callbacks: {
+                            label: function(context) {
+                                let val = context.raw;
+                                return `${context.dataset.label}: ${val.toLocaleString()}`;
+                            }
+                        }
+                    } 
+                }
+            }
+        });
+    </script>
+</body>
+</html>
